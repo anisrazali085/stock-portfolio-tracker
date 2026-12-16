@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock portfolio tracker</title>
+<meta name="claude:search" content="A personal stock portfolio tracker for US (USD) and Bursa Malaysia (MYR) shares. Record each purchase and sale with date, quantity, price and fees; the app works out average buy price, total investment, shares owned, market value and unrealised profit or loss from the latest price you enter. US stocks can be kept in USD or in ringgit, and rows can be pasted in from Excel with the Import button. Clean black-and-white timetable look with red accents, like a brokerage holdings ledger. Record-keeping only, no trading.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#e3e3e3,#2a2a2a);--soft:light-dark(#f4f4f4,#181818);--red:#e4002b;--up:light-dark(#0a7a3a,#3ccf7a);--dn:light-dark(#d1002a,#ff4d6a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,5vw,48px)}h2{font-size:22px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+header{border-top:8px solid var(--red)}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding:24px 0 18px;border-bottom:3px solid var(--ink)}
+.top p{margin:6px 0 0;color:var(--mut)}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 18px;border:2px solid var(--ink);background:var(--bg);font-weight:700;cursor:pointer;border-radius:0}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.ghost{border-color:transparent;background:transparent;padding:0 10px;text-decoration:underline;text-underline-offset:3px}
+button.del{color:var(--dn)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select{min-height:44px;width:100%;padding:8px 10px;border:2px solid var(--line);background:var(--bg);border-radius:0}
+input:focus,select:focus{border-color:var(--ink);outline:none}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:0;border-bottom:3px solid var(--ink)}
+.cur{padding:22px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
+.cur+.cur{border-top:1px solid var(--line)}
+@media(min-width:760px){.cur+.cur{border-top:0;border-left:1px solid var(--line);padding-left:28px}.cur{padding-right:28px}}
+.cur h2{grid-column:1/-1;display:flex;gap:10px;align-items:baseline}
+.tag{font-size:13px;font-weight:700;padding:2px 8px;background:var(--ink);color:var(--bg);font-stretch:100%}
+.k{font-size:13px;color:var(--mut)}
+.big{font-size:clamp(24px,3.4vw,36px);font-variant-numeric:tabular-nums}
+.pl{grid-column:1/-1;padding-top:12px;border-top:1px solid var(--line)}
+.pl .big{font-size:clamp(30px,4.6vw,48px)}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:18px 0}
+.seg{display:flex;border:2px solid var(--ink)}
+.seg button{border:0;min-width:70px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.search{flex:1 1 220px;max-width:340px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:13px;color:var(--mut);font-weight:600;text-align:right;padding:8px 10px;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+th:first-child,td:first-child{text-align:left}
+tbody tr.row{cursor:pointer}
+tbody tr.row:hover{background:var(--soft)}
+.sym{font-weight:800;font-stretch:112%;font-size:17px}
+.nm{font-size:13px;color:var(--mut)}
+.mk{font-size:12px;font-weight:700;color:var(--red);margin-left:6px}
+.stale{font-size:12px;color:var(--mut)}
+.empty{padding:56px 0;text-align:center;border-bottom:1px solid var(--line)}
+.empty p{color:var(--mut);max-width:46ch;margin:10px auto 20px}
+.det td{background:var(--soft);padding:16px 14px 20px;text-align:left;cursor:default}
+.dh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.dh .acts{display:flex;flex-wrap:wrap;gap:6px}
+.buys{width:100%;background:var(--bg)}
+.buys th,.buys td{padding:8px 10px}
+.note{font-size:13px;color:var(--mut);padding:14px 0 40px;border-top:3px solid var(--ink);margin-top:24px;display:grid;gap:4px}
+.fx{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:16px 0;border-bottom:1px solid var(--line)}
+.fx label{width:170px}
+.fx .combo{font-size:15px}
+.fx .combo b{font-stretch:112%;font-size:18px}
+dialog{border:3px solid var(--ink);padding:0;width:min(520px,calc(100vw - 24px));background:var(--bg);color:var(--ink);border-radius:0}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog form{padding:22px;display:grid;gap:14px}
+dialog h2{border-bottom:3px solid var(--red);padding-bottom:10px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dlgb{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
+.err{color:var(--dn);font-size:14px;min-height:1em;margin:0}
+.calc{font-size:14px;color:var(--mut)}
+textarea{font:15px/1.4 ui-monospace,Consolas,monospace;width:100%;padding:10px;border:2px solid var(--line);background:var(--bg);color:inherit;border-radius:0;resize:vertical}
+h2.sub{margin:32px 0 6px}
+.st{display:inline-block;font-size:12px;font-weight:800;font-stretch:112%;padding:3px 8px;border:2px solid currentColor;white-space:nowrap}
+.st-buy-more{color:var(--up)}.st-plan-to-sell{color:var(--red)}.st-watch{color:var(--mut)}
+#inbox .card{background:var(--red);color:#fff;padding:16px 18px;margin-top:18px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+#inbox .acts{display:flex;flex-wrap:wrap;gap:8px}
+#inbox button{background:#fff;color:#111;border-color:#fff}
+#inbox button.ghost{background:transparent;color:#fff;border-color:transparent}
+textarea:focus{border-color:var(--ink);outline:none}
+.prev{width:100%;font-size:14px}.prev td,.prev th{padding:6px 8px}
+.prev .bad td{color:var(--dn)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:44px;padding:0 12px;border:2px solid var(--line);font-size:15px}
+.chips button[aria-pressed=true]{border-color:var(--red);color:var(--red)}
+#status{font-size:13px;color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;font-size:14px;font-weight:600;display:none;z-index:9;max-width:90vw}
+.scroll{overflow-x:auto}
+@media(max-width:700px){
+ table.hold thead{display:none}
+ table.hold tr.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ table.hold tr.row td{border:0;padding:2px 0;text-align:left}
+ table.hold tr.row td:first-child{grid-column:1/-1}
+ table.hold tr.row td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut)}
+ table.hold tr.row td:first-child::before{display:none}
+ table.hold tr.det{display:block}table.hold tr.det td{display:block}
+ .g2{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:no-preference){button{transition:background .15s}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>My stock portfolio</h1>
+    <p>US and Bursa Malaysia holdings · record-keeping only, no trades are placed</p>
+   </div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <span id="status">Loading your records…</span>
+    <button id="impBtn" type="button">Import</button>
+    <button id="sellBtn" type="button">Record sale</button>
+    <button class="pri" id="addBtn" type="button">+ Add purchase</button>
+   </div>
+  </div>
+ </div>
+</header>
+<main class="wrap">
+ <div id="inbox"></div>
+ <section class="sum" id="sum" aria-label="Portfolio summary"></section>
+ <div class="fx">
+  <label>USD → MYR rate<input id="fx" type="number" step="0.0001" min="0" inputmode="decimal" placeholder="e.g. 4.45"></label>
+  <div class="combo" id="combo">Enter a rate to see your whole portfolio in MYR.</div>
+ </div>
+ <div class="bar">
+  <div class="seg" role="group" aria-label="Market filter">
+   <button type="button" data-f="all" aria-pressed="true">All</button>
+   <button type="button" data-f="US" aria-pressed="false">US</button>
+   <button type="button" data-f="MY" aria-pressed="false">Bursa</button>
+  </div>
+  <input class="search" id="q" type="search" placeholder="Search symbol or name" aria-label="Search holdings">
+ </div>
+ <div id="list"></div>
+ <div class="note">
+  <span>Average buy price includes transaction fees (total cost ÷ shares). Prices are entered by you; tap a holding to update its latest price.</span>
+  <span>A sale's profit uses the average buy price of the units sold, unless you enter that sale's cost (modal). Fully sold stocks move to Sold positions.</span>
+  <span>Bursa quantities are in shares (1 lot = 100 shares). This app never executes transactions.</span>
+ </div>
+</main>
+
+<dialog id="dBuy">
+ <form id="fBuy" method="dialog" novalidate>
+  <h2 id="buyTitle">Add purchase</h2>
+  <div class="g2">
+   <label>Market
+    <select id="bMkt"><option value="US">US stock · USD</option><option value="USR">US stock · MYR (RM)</option><option value="MY">Bursa Malaysia · MYR (RM)</option></select>
+    <span class="k" id="bMktNote" hidden>Applies to all records of this stock. Amounts are not converted.</span>
+   </label>
+   <label>Symbol / code<input id="bSym" list="syms" autocomplete="off" placeholder="AAPL or 1155" required></label>
+  </div>
+  <datalist id="syms"></datalist>
+  <div><div class="k" style="margin-bottom:6px">My stocks · tap to fill in</div><div class="chips" id="chips"></div></div>
+  <label>Company name (optional)<input id="bName" autocomplete="off" placeholder="Apple Inc. / Maybank"></label>
+  <div class="g2">
+   <label>Purchase date<input id="bDate" type="date" required></label>
+   <label>Quantity (shares)<input id="bQty" type="number" min="0" step="any" inputmode="decimal" required></label>
+   <label>Price per share <span id="bCur">(USD)</span><input id="bPrice" type="number" min="0" step="any" inputmode="decimal" required></label>
+   <label>Transaction fees<input id="bFee" type="number" min="0" step="any" inputmode="decimal" value="0"></label>
+  </div>
+  <p class="calc" id="bCalc"></p>
+  <p class="err" id="bErr"></p>
+  <div class="dlgb"><button type="button" class="ghost" data-close>Cancel</button><button class="pri" type="submit">Save purchase</button></div>
+ </form>
+</dialog>
+
+<dialog id="dSell">
+ <form id="fSell" method="dialog" novalidate>
+  <h2 id="sellTitle">Record sale</h2>
+  <div class="g2">
+   <label>Market
+    <select id="xMkt"><option value="US">US stock · USD</option><option value="USR">US stock · MYR (RM)</option><option value="MY">Bursa Malaysia · MYR (RM)</option></select>
+   </label>
+   <label>Symbol / code<input id="xSym" list="syms" autocomplete="off" placeholder="AVGO" required></label>
+  </div>
+  <div class="g2">
+   <label>Sale date<input id="xDate" type="date" required></label>
+   <label>Units sold<input id="xQty" type="number" min="0" step="any" inputmode="decimal" required></label>
+   <label>Sale price per unit <span id="xCur">(USD)</span><input id="xPrice" type="number" min="0" step="any" inputmode="decimal" required></label>
+   <label>Transaction fees<input id="xFee" type="number" min="0" step="any" inputmode="decimal" value="0"></label>
+  </div>
+  <label>Cost (modal) of the units sold · optional<input id="xCost" type="number" min="0" step="any" inputmode="decimal" placeholder="Blank = use the average buy price"></label>
+  <p class="calc" id="xCalc"></p>
+  <p class="err" id="xErr"></p>
+  <div class="dlgb"><button type="button" class="ghost" data-close>Cancel</button><button class="pri" type="submit">Save sale</button></div>
+ </form>
+</dialog>
+
+<dialog id="dStock">
+ <form id="fStock" method="dialog" novalidate>
+  <h2>Edit stock</h2>
+  <div class="g2">
+   <label>Symbol / code<input id="sSym" required></label>
+   <label>Market
+    <select id="sMkt"><option value="US">US stock · USD</option><option value="USR">US stock · MYR (RM)</option><option value="MY">Bursa Malaysia · MYR (RM)</option></select>
+   </label>
+  </div>
+  <label>Company name<input id="sName"></label>
+  <label>Status
+   <select id="sStatus"><option>HOLD</option><option>BUY MORE</option><option>PLAN TO SELL</option><option>WATCH</option></select>
+  </label>
+  <label>Latest price <span id="sCur"></span><input id="sLast" type="number" min="0" step="any" inputmode="decimal" placeholder="Leave blank if unknown"></label>
+  <p class="err" id="sErr"></p>
+  <div class="dlgb"><button type="button" class="ghost" data-close>Cancel</button><button class="pri" type="submit">Save</button></div>
+ </form>
+</dialog>
+
+<dialog id="dPrice">
+ <form id="fPrice" method="dialog" novalidate>
+  <h2 id="pTitle">Update latest price</h2>
+  <label>Latest price <span id="pCur"></span><input id="pLast" type="number" min="0" step="any" inputmode="decimal" required></label>
+  <p class="err" id="pErr"></p>
+  <div class="dlgb"><button type="button" class="ghost" data-close>Cancel</button><button class="pri" type="submit">Update</button></div>
+ </form>
+</dialog>
+
+<dialog id="dImp">
+ <form id="fImp" method="dialog" novalidate>
+  <h2>Import from Excel</h2>
+  <label>Rows are
+   <select id="iKind"><option value="b">Purchases (Buy Stock sheet)</option><option value="s">Sales (Sell Stock sheet)</option></select>
+  </label>
+  <p class="calc" style="margin:0" id="iHelp"></p>
+  <textarea id="iTxt" rows="6" spellcheck="false" aria-label="Rows to import" placeholder="10-Aug	Tempus AI	RM165.15	3"></textarea>
+  <div class="g2">
+   <label>Year for dates without one<input id="iYear" type="number" min="1990" max="2100" inputmode="numeric"></label>
+   <label id="iAmtL">Amount column is
+    <select id="iAmt"><option value="total">Total paid for all units</option><option value="unit">Price per unit</option></select>
+   </label>
+  </div>
+  <label>Record as
+   <select id="iMode"><option value="USR">US stock · MYR (RM)</option><option value="US">US stock · USD</option><option value="MY">Bursa Malaysia · MYR (RM)</option></select>
+  </label>
+  <div id="iPrev" class="scroll"></div>
+  <p class="err" id="iErr"></p>
+  <div class="dlgb"><button type="button" class="ghost" data-close>Cancel</button><button class="pri" type="submit" id="iGo">Add purchases</button></div>
+ </form>
+</dialog>
+
+<dialog id="dConf">
+ <form id="fConf" method="dialog">
+  <h2>Delete?</h2>
+  <p id="cMsg" style="margin:0"></p>
+  <div class="dlgb"><button type="button" class="ghost" data-close>Cancel</button><button class="pri" type="submit">Delete</button></div>
+ </form>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CUR={US:'USD',MY:'MYR'};
+const MODES={US:{mkt:'US',cur:'USD'},USR:{mkt:'US',cur:'MYR'},MY:{mkt:'MY',cur:'MYR'}};
+const curOf=s=>s.cur||CUR[s.mkt];
+const modeOf=s=>s.mkt==='US'&&curOf(s)==='MYR'?'USR':s.mkt;
+const fmt=(n,c,d=2)=>(c==='USD'?'$':c==='MYR'?'RM ':'')+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const sgn=(n,c)=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n),c);
+const pct=n=>isFinite(n)?(n>0?'+':n<0?'−':'')+Math.abs(n*100).toFixed(2)+'%':'—';
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:NaN};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const fdate=s=>{if(!s)return '';const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})};
+
+let stocks={};      // id -> {sym,name,mkt,last,lastAt,buys:[{id,date,qty,price,fee}]}
+let settings={fx:''};
+let filter='all',query='',open=null;
+let store=null;     // {save(id,obj),remove(id),saveSettings(obj)}
+let ready=false;
+
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
+
+/* ---------- calculations ---------- */
+const hasCost=x=>x.cost!==null&&x.cost!==undefined&&x.cost!==''&&isFinite(x.cost);
+/* average-cost method: buys and sales in date order (buys first on the same day).
+   A sale uses its own cost (modal) when one was entered, otherwise the average cost of the units held. */
+function calc(s){
+ const ev=[...(s.buys||[]).map(b=>({...b,t:'b'})),...(s.sells||[]).map(x=>({...x,t:'s'}))]
+  .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.t<b.t?-1:a.t>b.t?1:0);
+ let sh=0,cost=0,fees=0,real=0,sold=0,proc=0,last='';const sp={};
+ for(const e of ev){const q=+e.qty,f=+e.fee||0;fees+=f;
+  if(e.t==='b'){sh+=q;cost+=q*e.price+f}
+  else{const out=Math.min(q,sh),basis=hasCost(e)?+e.cost:(sh?cost*out/sh:0),pr=q*e.price-f;
+   sp[e.id]=pr-basis;real+=pr-basis;proc+=pr;sold+=q;if(e.date>last)last=e.date;
+   if(sh>0){cost-=cost*out/sh;sh-=out}}}
+ if(sh<1e-9){sh=0;cost=0}
+ const avg=sh?cost/sh:0;
+ const hasP=s.last!==null&&s.last!==undefined&&s.last!==''&&isFinite(s.last);
+ const mv=hasP?sh*s.last:null;
+ const pl=hasP?mv-cost:null;
+ return {sh,cost,fees,avg,mv,pl,plp:hasP&&cost?pl/cost:NaN,real,sold,proc,last,sp};
+}
+const isClosed=(s,c)=>!(c.sh>0)&&(s.sells||[]).length>0;
+function totals(cur){
+ let cost=0,mv=0,count=0,missing=0,real=0;
+ for(const s of Object.values(stocks)){if(curOf(s)!==cur)continue;const c=calc(s);real+=c.real;
+  if(!(c.sh>0))continue;count++;cost+=c.cost;
+  if(c.mv===null){missing++;mv+=c.cost}else mv+=c.mv}
+ return {cost,mv,pl:mv-cost,plp:cost?(mv-cost)/cost:NaN,count,missing,real};
+}
+
+/* ---------- render ---------- */
+function renderSum(){
+ const fx=num(settings.fx);
+ /* the USD box shows the whole portfolio in US dollars: USD holdings plus ringgit holdings ÷ rate */
+ const conv=()=>{const u=totals('USD'),m=totals('MYR');if(!(fx>0))return u;
+  const cost=u.cost+m.cost/fx,mv=u.mv+m.mv/fx;
+  return {cost,mv,pl:mv-cost,plp:cost?(mv-cost)/cost:NaN,count:u.count+m.count,missing:u.missing+m.missing,real:u.real+m.real/fx}};
+ const box=(c,label,t,note)=>{const cls=t.pl>0?'up':t.pl<0?'dn':'';
+  return `<div class="cur"><h2>${label}<span class="tag">${c}</span></h2>${note?`<div class="k" style="grid-column:1/-1;margin-top:-6px">${note}</div>`:''}
+  <div><div class="k">Total investment (held)</div><div class="big">${fmt(t.cost,c)}</div></div>
+  <div><div class="k">Current market value</div><div class="big">${fmt(t.mv,c)}</div></div>
+  <div class="pl"><div class="k">Unrealised profit / loss · ${t.count} stock${t.count===1?'':'s'} held${t.missing?` · ${t.missing} without a latest price (valued at cost)`:''}</div>
+  <div class="big ${cls}">${sgn(t.pl,c)} <span style="font-size:.55em">${pct(t.plp)}</span></div></div>
+  <div class="pl"><div class="k">Realised profit / loss from sales</div><div class="big ${t.real>0?'up':t.real<0?'dn':''}" style="font-size:clamp(22px,3vw,30px)">${sgn(t.real,c)}</div></div></div>`};
+ const hasMyr=totals('MYR').count>0||totals('MYR').real!==0;
+ const usdNote=fx>0?(hasMyr?`Includes ringgit holdings converted at 1 USD = RM ${fx}`:''):(hasMyr?'Enter the USD → MYR rate below to show your ringgit holdings here in US dollars':'');
+ $('#sum').innerHTML=box('USD',fx>0&&hasMyr?'Whole portfolio in US dollars':'Holdings in US dollars',conv(),usdNote)+box('MYR','Holdings in ringgit',totals('MYR'));
+ const r=num(settings.fx),us=totals('USD'),my=totals('MYR');
+ if(r>0){const cost=us.cost*r+my.cost,mv=us.mv*r+my.mv,pl=mv-cost,real=us.real*r+my.real;
+  $('#combo').innerHTML=`Whole portfolio in MYR: invested <b>${fmt(cost,'MYR')}</b> · value <b>${fmt(mv,'MYR')}</b> · unrealised <b class="${pl>0?'up':pl<0?'dn':''}">${sgn(pl,'MYR')} (${pct(cost?pl/cost:NaN)})</b> · realised <b class="${real>0?'up':real<0?'dn':''}">${sgn(real,'MYR')}</b>`}
+ else $('#combo').textContent='Enter a rate to see your whole portfolio combined in MYR.';
+}
+function renderList(){
+ const q=query.trim().toLowerCase();
+ const rows=Object.entries(stocks).filter(([,s])=>(filter==='all'||s.mkt===filter)&&(!q||s.sym.toLowerCase().includes(q)||(s.name||'').toLowerCase().includes(q)))
+  .sort((a,b)=>a[1].mkt.localeCompare(b[1].mkt)||a[1].sym.localeCompare(b[1].sym));
+ if(!Object.keys(stocks).length){
+  $('#list').innerHTML=ready?`<div class="empty"><h2>No stocks recorded yet</h2><p>Add your first purchase: pick the market, enter the symbol, date, quantity, price and fees. Buy the same stock again later and it's added to the same holding.</p><button class="pri" type="button" data-act="add">+ Add first purchase</button> <button type="button" data-act="imp">Import from Excel</button></div>`:`<div class="empty"><p>Loading your records…</p></div>`;return}
+ if(!rows.length){$('#list').innerHTML='<div class="empty"><p>No holdings match this filter.</p></div>';return}
+ const C=new Map(rows.map(([id,s])=>[id,calc(s)]));
+ const held=rows.filter(([id,s])=>!isClosed(s,C.get(id))),closed=rows.filter(([id,s])=>isClosed(s,C.get(id)));
+ const stockCell=s=>`<td><span class="sym">${esc(s.sym)}</span><span class="mk">${s.mkt==='US'?'US':'BURSA'}${s.mkt==='US'&&curOf(s)==='MYR'?' · RM':''}</span><div class="nm">${esc(s.name||'')}</div></td>`;
+ const H=['Stock','Shares','Avg buy','Latest price','Invested','Market value','Unrealised P/L','Status'];
+ const H2=['Stock','Units sold','Last sale','Proceeds','Realised P/L'];
+ let html=held.length?`<table class="hold"><thead><tr>${H.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${held.map(([id,s])=>{
+  const c=C.get(id),cu=curOf(s),cls=c.pl>0?'up':c.pl<0?'dn':'';
+  const row=`<tr class="row" data-id="${esc(id)}" tabindex="0" aria-expanded="${open===id}">
+   ${stockCell(s)}
+   <td data-l="${H[1]}">${c.sh.toLocaleString('en-US',{maximumFractionDigits:4})}</td>
+   <td data-l="${H[2]}">${fmt(c.avg,cu,s.mkt==='MY'?3:2)}</td>
+   <td data-l="${H[3]}">${c.mv===null?'<span class="stale">not set</span>':fmt(s.last,cu,s.mkt==='MY'?3:2)}${s.lastAt?`<div class="stale">${esc(fdate(s.lastAt))}</div>`:''}</td>
+   <td data-l="${H[4]}">${fmt(c.cost,cu)}</td>
+   <td data-l="${H[5]}">${c.mv===null?'—':fmt(c.mv,cu)}</td>
+   <td data-l="${H[6]}" class="${cls}"><b>${c.pl===null?'—':sgn(c.pl,cu)}</b><div style="font-size:13px">${pct(c.plp)}</div></td>
+   <td data-l="${H[7]}"><span class="st st-${esc((s.status||'HOLD').replace(/\s+/g,'-').toLowerCase())}">${esc(s.status||'HOLD')}</span></td></tr>`;
+  return row+(open===id?detail(id,s,c,8):'');
+ }).join('')}</tbody></table>`:'<div class="empty"><p>No shares held right now.</p></div>';
+ if(closed.length)html+=`<h2 class="sub">Sold positions</h2><table class="hold"><thead><tr>${H2.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${closed.map(([id,s])=>{
+  const c=C.get(id),cu=curOf(s),cls=c.real>0?'up':c.real<0?'dn':'';
+  return `<tr class="row" data-id="${esc(id)}" tabindex="0" aria-expanded="${open===id}">${stockCell(s)}
+   <td data-l="${H2[1]}">${c.sold.toLocaleString('en-US',{maximumFractionDigits:4})}</td>
+   <td data-l="${H2[2]}">${esc(fdate(c.last))}</td>
+   <td data-l="${H2[3]}">${fmt(c.proc,cu)}</td>
+   <td data-l="${H2[4]}" class="${cls}"><b>${sgn(c.real,cu)}</b></td></tr>`+(open===id?detail(id,s,c,5):'')}).join('')}</tbody></table>`;
+ $('#list').innerHTML=html;
+}
+function detail(id,s,c,cols){
+ const cu=curOf(s),d=s.mkt==='MY'?3:2,q=v=>(+v).toLocaleString('en-US',{maximumFractionDigits:4});
+ const tx=[...(s.buys||[]).map(b=>({...b,t:'b'})),...(s.sells||[]).map(x=>({...x,t:'s'}))].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:a.t<b.t?1:-1);
+ const nb=(s.buys||[]).length,ns=(s.sells||[]).length;
+ return `<tr class="det"><td colspan="${cols}"><div class="dh"><div><b>${nb} purchase${nb===1?'':'s'}${ns?` · ${ns} sale${ns===1?'':'s'}`:''}</b> · total fees ${fmt(c.fees,cu)}${ns?` · realised <b class="${c.real>0?'up':c.real<0?'dn':''}">${sgn(c.real,cu)}</b>`:''}</div>
+ <div class="acts">${c.sh>0?`<button type="button" data-act="price" data-id="${esc(id)}">Update price</button>`:''}<button type="button" data-act="buy" data-id="${esc(id)}">+ Purchase</button><button type="button" data-act="sell" data-id="${esc(id)}">Record sale</button><button type="button" data-act="edit" data-id="${esc(id)}">Edit stock</button><button type="button" class="del" data-act="delstock" data-id="${esc(id)}">Delete stock</button></div></div>
+ <div class="scroll"><table class="buys"><thead><tr><th>Date</th><th>Type</th><th>Qty</th><th>Price</th><th>Fees</th><th>Amount</th><th>Realised P/L</th><th></th></tr></thead><tbody>
+ ${tx.map(x=>{const amt=x.t==='b'?x.qty*x.price+(+x.fee||0):x.qty*x.price-(+x.fee||0),r=c.sp[x.id];
+  return `<tr><td>${esc(fdate(x.date))}</td><td>${x.t==='b'?'Buy':'<b>Sell</b>'}</td><td>${q(x.qty)}</td><td>${fmt(x.price,cu,d)}</td><td>${fmt(x.fee,cu)}</td><td>${fmt(amt,cu)}</td>
+  <td class="${x.t==='s'?(r>0?'up':r<0?'dn':''):''}">${x.t==='s'?sgn(r,cu)+(hasCost(x)?`<div class="stale">cost ${fmt(x.cost,cu)}</div>`:''):''}</td>
+  <td style="white-space:nowrap"><button type="button" class="ghost" data-act="etx" data-t="${x.t}" data-id="${esc(id)}" data-b="${esc(x.id)}">Edit</button><button type="button" class="ghost del" data-act="dtx" data-t="${x.t}" data-id="${esc(id)}" data-b="${esc(x.id)}">Delete</button></td></tr>`}).join('')}
+ </tbody></table></div></td></tr>`;
+}
+/* stocks this investor buys: quick picks in the purchase form */
+const PRESET=[
+ {sym:'AAPL',name:'Apple Inc.',mkt:'US'},
+ {sym:'AVGO',name:'Broadcom Inc.',mkt:'US'},
+ {sym:'NVDA',name:'NVIDIA Corporation',mkt:'US'},
+ {sym:'NOW',name:'ServiceNow, Inc.',mkt:'US'},
+ {sym:'MRVL',name:'Marvell Technology, Inc.',mkt:'US'},
+ {sym:'SPUS',name:'SP Funds S&P 500 Sharia Industry Exclusions ETF (Tidal ETF Trust)',mkt:'US'},
+ {sym:'SMH',name:'VanEck Semiconductor ETF',mkt:'US'},
+ {sym:'TEM',name:'Tempus AI, Inc.',mkt:'US'},
+ {sym:'AAOI',name:'Applied Optoelectronics, Inc.',mkt:'US'},
+ {sym:'AAON',name:'AAON, Inc.',mkt:'US'},
+ {sym:'CRDO',name:'Credo Technology Group',mkt:'US'},
+ {sym:'ORCL',name:'Oracle Corporation',mkt:'US'},
+ {sym:'MSFT',name:'Microsoft Corporation',mkt:'US'},
+ {sym:'TEAM',name:'Atlassian Corporation',mkt:'US'}];
+function allPicks(){const m=new Map(PRESET.map(p=>[p.mkt+':'+p.sym,p]));
+ for(const s of Object.values(stocks))if(!m.has(s.mkt+':'+s.sym))m.set(s.mkt+':'+s.sym,{sym:s.sym,name:s.name||'',mkt:s.mkt,mode:modeOf(s)});return [...m.values()]}
+function renderPicks(){const cur=$('#bSym').value.trim().toUpperCase();
+ $('#chips').innerHTML=allPicks().map(p=>`<button type="button" data-sym="${esc(p.sym)}" data-mkt="${esc(p.mkt)}" aria-pressed="${p.sym===cur}" title="${esc(p.name)}">${esc(p.sym)}</button>`).join('');
+ $('#chips').parentElement.hidden=!!editBuy}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ const p=allPicks().find(x=>x.sym===b.dataset.sym&&x.mkt===b.dataset.mkt);const k=findSym(p.sym,p.mkt);
+ $('#bSym').value=p.sym;$('#bMkt').value=k?modeOf(stocks[k]):(p.mode||p.mkt);$('#bName').value=(k&&stocks[k].name)||p.name;updCalc();renderPicks();$('#bQty').focus()});
+function render(){renderSum();renderList();if(typeof renderInbox==='function')renderInbox();
+ $('#syms').innerHTML=allPicks().map(s=>`<option value="${esc(s.sym)}">${esc(s.name)} (${s.mkt==='US'?'US':'Bursa'})</option>`).join('')}
+
+/* ---------- dialogs ---------- */
+for(const b of document.querySelectorAll('[data-close]'))b.addEventListener('click',()=>b.closest('dialog').close());
+const findSym=(sym,mkt)=>Object.keys(stocks).find(k=>stocks[k].sym===sym&&stocks[k].mkt===mkt);
+let editBuy=null; // {id,bid}
+function openBuy(id,bid){
+ editBuy=bid?{id,bid}:null;
+ const s=id?stocks[id]:null,b=bid?s.buys.find(x=>x.id===bid):null;
+ $('#buyTitle').textContent=b?'Edit purchase':'Add purchase';
+ $('#bMkt').value=s?modeOf(s):'US';$('#bSym').value=s?s.sym:'';$('#bName').value=s?s.name||'':'';
+ $('#bSym').disabled=!!b;$('#bMkt').disabled=false;$('#bMktNote').hidden=!b;
+ $('#bDate').value=b?b.date:today();$('#bQty').value=b?b.qty:'';$('#bPrice').value=b?b.price:'';$('#bFee').value=b?b.fee:0;
+ $('#bErr').textContent='';updCalc();renderPicks();$('#dBuy').showModal();(s?$('#bQty'):$('#bSym')).focus();
+}
+function updCalc(){
+ const c=MODES[$('#bMkt').value].cur;$('#bCur').textContent='('+c+')';
+ const q=num($('#bQty').value),p=num($('#bPrice').value),f=num($('#bFee').value)||0;
+ $('#bCalc').textContent=q>0&&p>=0?`Total cost ${fmt(q*p+f,c)} · effective ${fmt((q*p+f)/q,c,4)} per share`:'';
+}
+['bMkt','bQty','bPrice','bFee'].forEach(i=>$('#'+i).addEventListener('input',updCalc));
+$('#bSym').addEventListener('input',()=>{const v=$('#bSym').value.trim().toUpperCase();const k=Object.keys(stocks).find(k=>stocks[k].sym===v);
+ if(k&&!editBuy){$('#bMkt').value=modeOf(stocks[k]);if(!$('#bName').value)$('#bName').value=stocks[k].name||'';updCalc()}
+ else{const p=!editBuy&&PRESET.find(x=>x.sym===v);if(p){$('#bMkt').value=p.mkt;if(!$('#bName').value)$('#bName').value=p.name;updCalc()}}
+ renderPicks()});
+
+$('#fBuy').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const sym=$('#bSym').value.trim().toUpperCase(),{mkt,cur}=MODES[$('#bMkt').value],name=$('#bName').value.trim();
+ const date=$('#bDate').value,qty=num($('#bQty').value),price=num($('#bPrice').value),fee=$('#bFee').value===''?0:num($('#bFee').value);
+ const err=!sym?'Enter a symbol or stock code.':!date?'Enter the purchase date.':!(qty>0)?'Quantity must be more than 0.':!(price>=0)?'Enter the price per share.':!(fee>=0)?'Fees cannot be negative.':date>today()?'Purchase date cannot be in the future.':'';
+ if(err){$('#bErr').textContent=err;return}
+ let id,s;
+ if(editBuy){id=editBuy.id;s=structuredClone(stocks[id]);s.buys=s.buys.map(b=>b.id===editBuy.bid?{...b,date,qty,price,fee}:b);if(name)s.name=name;
+  if(s.mkt!==mkt||curOf(s)!==cur){const other=findSym(s.sym,mkt);if(other&&other!==id){$('#bErr').textContent=s.sym+' already exists in that market.';return}s.mkt=mkt;s.cur=cur}}
+ else{id=findSym(sym,mkt);
+  if(id&&curOf(stocks[id])!==cur){$('#bErr').textContent=sym+' is already recorded in '+curOf(stocks[id])+'. Choose that currency, or change it with Edit stock.';return}
+  if(id){s=structuredClone(stocks[id]);if(name)s.name=name}else{id='s_'+uid();s={sym,name,mkt,cur,last:null,lastAt:'',buys:[]}}
+  s.buys=[...s.buys,{id:uid(),date,qty,price,fee}]}
+ if(await save(id,s)){$('#dBuy').close();open=id;render();toast(editBuy?'Purchase updated':'Purchase recorded')}
+});
+
+/* ---------- sales ---------- */
+let sellCtx={id:null,sid:null};
+function openSell(id,sid){
+ sellCtx={id:id||null,sid:sid||null};
+ const s=id?stocks[id]:null,x=sid?s.sells.find(v=>v.id===sid):null;
+ $('#sellTitle').textContent=x?'Edit sale':'Record sale'+(s?' · '+s.sym:'');
+ $('#xMkt').value=s?modeOf(s):'USR';$('#xSym').value=s?s.sym:'';$('#xMkt').disabled=$('#xSym').disabled=!!s;
+ const c=s?calc(s):null;
+ $('#xDate').value=x?x.date:today();$('#xQty').value=x?x.qty:(c&&c.sh?c.sh:'');
+ $('#xPrice').value=x?x.price:(s&&s.last!=null?s.last:'');$('#xFee').value=x?x.fee:0;$('#xCost').value=x&&hasCost(x)?x.cost:'';
+ $('#xErr').textContent='';xCalc();$('#dSell').showModal();(s?$('#xQty'):$('#xSym')).focus();
+}
+function sellBase(){
+ const sym=$('#xSym').value.trim().toUpperCase(),{mkt}=MODES[$('#xMkt').value];
+ const id=sellCtx.id||findSym(sym,mkt);if(!id)return null;
+ const s=structuredClone(stocks[id]);s.sells=(s.sells||[]).filter(v=>v.id!==sellCtx.sid);return {id,s,c:calc(s)};
+}
+function xCalc(){
+ const cu=MODES[$('#xMkt').value].cur;$('#xCur').textContent='('+cu+')';
+ const q=num($('#xQty').value),p=num($('#xPrice').value),f=num($('#xFee').value)||0,cv=$('#xCost').value,b=sellBase();
+ const held=b?b.c.sh:0;
+ if(!(q>0&&p>=0)){$('#xCalc').textContent=b?`You hold ${held.toLocaleString('en-US',{maximumFractionDigits:4})} units.`:'';return}
+ const pr=q*p-f,basis=cv!==''?num(cv):(b?b.c.avg*Math.min(q,held):0),pl=pr-basis;
+ $('#xCalc').innerHTML=`Proceeds <b>${fmt(pr,cu)}</b> · cost ${fmt(basis,cu)} · realised <b class="${pl>0?'up':pl<0?'dn':''}">${sgn(pl,cu)}</b> · you hold ${held.toLocaleString('en-US',{maximumFractionDigits:4})} units`;
+}
+['xMkt','xSym','xQty','xPrice','xFee','xCost','xDate'].forEach(i=>$('#'+i).addEventListener('input',xCalc));
+$('#fSell').addEventListener('submit',async e=>{e.preventDefault();
+ const sym=$('#xSym').value.trim().toUpperCase(),{mkt,cur}=MODES[$('#xMkt').value];
+ const date=$('#xDate').value,qty=num($('#xQty').value),price=num($('#xPrice').value),fee=$('#xFee').value===''?0:num($('#xFee').value),cv=$('#xCost').value,cost=cv===''?null:num(cv);
+ const b=sellBase(),held=b?b.c.sh:0;
+ const err=!sym?'Enter a symbol or stock code.':!date?'Enter the sale date.':!(qty>0)?'Units sold must be more than 0.':!(price>=0)?'Enter the sale price per unit.':!(fee>=0)?'Fees cannot be negative.':cost!==null&&!(cost>=0)?'Enter a valid cost.':date>today()?'Sale date cannot be in the future.'
+  :b&&curOf(b.s)!==cur?sym+' is recorded in '+curOf(b.s)+'. Choose that currency.'
+  :cost===null&&qty>held+1e-9?(held?`You hold only ${held} units. Enter the cost (modal) to record a sale your purchases don't cover.`:'No purchases recorded for this stock. Enter the cost (modal) of the units sold.'):'';
+ if(err){$('#xErr').textContent=err;return}
+ const id=b?b.id:'s_'+uid(),s=b?b.s:{sym,name:(PRESET.find(p=>p.sym===sym)||{}).name||'',mkt,cur,last:null,lastAt:'',buys:[]};
+ s.sells=[...(s.sells||[]),{id:sellCtx.sid||uid(),date,qty,price,fee,cost}];
+ if(await save(id,s)){$('#dSell').close();open=id;render();toast(sellCtx.sid?'Sale updated':'Sale recorded')}
+});
+
+let stockId=null;
+function openStock(id){stockId=id;const s=stocks[id];$('#sSym').value=s.sym;$('#sMkt').value=modeOf(s);$('#sName').value=s.name||'';$('#sStatus').value=s.status||'HOLD';$('#sLast').value=s.last??'';$('#sErr').textContent='';sCur();$('#dStock').showModal()}
+const sCur=()=>$('#sCur').textContent='('+MODES[$('#sMkt').value].cur+')';$('#sMkt').addEventListener('input',sCur);
+$('#fStock').addEventListener('submit',async e=>{e.preventDefault();
+ const sym=$('#sSym').value.trim().toUpperCase(),{mkt,cur}=MODES[$('#sMkt').value],lv=$('#sLast').value,last=lv===''?null:num(lv);
+ if(!sym){$('#sErr').textContent='Enter a symbol.';return}
+ if(lv!==''&&!(last>=0)){$('#sErr').textContent='Enter a valid price.';return}
+ const other=findSym(sym,mkt);if(other&&other!==stockId){$('#sErr').textContent='That stock already exists in this market.';return}
+ const s={...structuredClone(stocks[stockId]),sym,mkt,cur,name:$('#sName').value.trim(),status:$('#sStatus').value};
+ if(last!==stocks[stockId].last){s.last=last;s.lastAt=last===null?'':today()}
+ if(await save(stockId,s)){$('#dStock').close();render();toast('Stock updated')}});
+
+let priceId=null;
+function openPrice(id){priceId=id;const s=stocks[id];$('#pTitle').textContent='Latest price · '+s.sym;$('#pCur').textContent='('+curOf(s)+')';$('#pLast').value=s.last??'';$('#pErr').textContent='';$('#dPrice').showModal();$('#pLast').select()}
+$('#fPrice').addEventListener('submit',async e=>{e.preventDefault();const v=num($('#pLast').value);
+ if(!(v>=0)){$('#pErr').textContent='Enter a valid price.';return}
+ const s={...structuredClone(stocks[priceId]),last:v,lastAt:today()};
+ if(await save(priceId,s)){$('#dPrice').close();render();toast('Price updated')}});
+
+let confFn=null;
+function confirmBox(msg,fn){$('#cMsg').textContent=msg;confFn=fn;$('#dConf').showModal()}
+$('#fConf').addEventListener('submit',async e=>{e.preventDefault();$('#dConf').close();if(confFn)await confFn()});
+
+/* ---------- import ---------- */
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,mei:5,ogo:8,okt:10,dis:12};
+function isoD(y,m,d){const x=new Date(y,m-1,d);return x.getFullYear()===y&&x.getMonth()===m-1&&x.getDate()===d?y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'):''}
+function pDate(s,yr){s=s.trim();let m;
+ if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))return isoD(+m[1],+m[2],+m[3]);
+ if(m=s.match(/^(\d{1,2})[-\/ ]([A-Za-z]{3,})\.?(?:[-\/ ,]+(\d{2,4}))?$/)){const mo=MON[m[2].slice(0,3).toLowerCase()];if(!mo)return '';let y=m[3]?+m[3]:yr;if(y<100)y+=2000;return isoD(y,mo,+m[1])}
+ if(m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/)){let y=+m[3];if(y<100)y+=2000;return isoD(y,+m[2],+m[1])}
+ return ''}
+const money=s=>{const v=String(s||'').replace(/RM|MYR|USD|US\$|\$|,|\s/gi,'');return v===''?NaN:Number(v)};
+function resolve(name){const n=name.trim().toLowerCase();if(!n)return null;
+ const ps=allPicks();
+ const p=ps.find(x=>x.sym.toLowerCase()===n)||ps.find(x=>x.name&&(x.name.toLowerCase().startsWith(n)||n.startsWith(x.name.toLowerCase().replace(/[,.].*$/,''))));
+ if(p)return {sym:p.sym,name:p.name};
+ return /^[a-z0-9.]{1,6}$/.test(n)?{sym:n.toUpperCase(),name:''}:null}
+function parseImp(){
+ const yr=parseInt($('#iYear').value)||new Date().getFullYear(),unit=$('#iAmt').value==='unit',{mkt,cur}=MODES[$('#iMode').value],sales=$('#iKind').value==='s';
+ const rows=[];
+ for(const line of $('#iTxt').value.split(/\r?\n/)){
+  if(!line.trim())continue;
+  let c=(line.includes('\t')?line.split('\t'):line.split(/\s{2,}|\s*[;|]\s*/)).map(x=>x.trim());
+  const date=pDate(c[0]||'',yr);if(!date)continue;   // header and note rows
+  if(!c[1])continue;                                 // total rows
+  if(sales){
+   c=c.filter((x,i)=>i<2||!/^(sell|jual)$/i.test(x));  // drop the "Sell" label column
+   const st=resolve(c[1]),qty=money(c[2]),cost=money(c[3]),profit=money(c[4]);
+   const r={kind:'s',raw:c[1],date,qty,fee:0,cost,profit,sym:st&&st.sym,name:st&&st.name,mkt,cur,price:(cost+profit)/qty};
+   const k=st&&findSym(st.sym,mkt);
+   r.err=!st?'Unknown stock: use its symbol':!(qty>0)?'Units must be more than 0':!(cost>=0)?'Cost (modal) missing':!isFinite(profit)?'Profit (untung) missing':date>today()?'Date is in the future':k&&curOf(stocks[k])!==cur?'Already recorded in '+curOf(stocks[k]):'';
+   if(!r.err&&k&&(stocks[k].sells||[]).some(x=>x.date===date&&x.qty===qty&&Math.abs((+x.cost||0)-cost)<1e-6))r.dup=true;
+   rows.push(r);continue}
+  const st=resolve(c[1]),amt=money(c[2]),qty=money(c[3]),fee=c[4]?money(c[4]):0;
+  const r={raw:c[1],date,qty,fee,amt,sym:st&&st.sym,name:st&&st.name,mkt,cur,price:unit?amt:amt/qty};
+  const k=st&&findSym(st.sym,mkt);
+  r.err=!st?'Unknown stock: use its symbol':!(qty>0)?'Units must be more than 0':!(amt>=0)?'Amount missing':!(fee>=0)?'Fees not valid':date>today()?'Date is in the future':k&&curOf(stocks[k])!==cur?'Already recorded in '+curOf(stocks[k]):'';
+  if(!r.err&&k&&stocks[k].buys.some(b=>b.date===date&&b.qty===qty&&Math.abs(b.price-r.price)<1e-9))r.dup=true;
+  rows.push(r)}
+ return rows}
+function renderImp(){
+ const sales=$('#iKind').value==='s',w=sales?'sale':'purchase';
+ $('#iHelp').innerHTML=sales?'Copy the rows from your Sell Stock sheet and paste them here: <b>date, stock, Sell, units, modal, untung</b>. Header and total rows are skipped.':'Copy the rows from Excel and paste them here, one purchase per row: <b>date, stock, amount, units</b>, and fees if you have them. Header and total rows are skipped.';
+ $('#iTxt').placeholder=sales?'29-May\tOracle\tSell\t2\tRM1,791.69\tRM510.00':'10-Aug\tTempus AI\tRM165.15\t3';
+ $('#iAmtL').hidden=sales;
+ const rows=parseImp(),ok=rows.filter(r=>!r.err&&!r.dup);
+ const st=r=>`<td>${esc(r.err||(r.dup?'Already recorded':'Ready'))}</td>`;
+ $('#iPrev').innerHTML=!rows.length?'':sales
+  ?`<table class="prev"><thead><tr><th>Date</th><th>Stock</th><th>Units</th><th>Cost (modal)</th><th>Profit</th><th>Proceeds</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.err?'bad':''}"><td>${esc(fdate(r.date))}</td><td><b>${esc(r.sym||r.raw)}</b></td><td>${isFinite(r.qty)?r.qty:'—'}</td><td>${isFinite(r.cost)?fmt(r.cost,r.cur):'—'}</td><td>${isFinite(r.profit)?sgn(r.profit,r.cur):'—'}</td><td>${isFinite(r.cost+r.profit)?fmt(r.cost+r.profit,r.cur):'—'}</td>${st(r)}</tr>`).join('')}</tbody></table>`
+  :`<table class="prev"><thead><tr><th>Date</th><th>Stock</th><th>Units</th><th>Price / unit</th><th>Total cost</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.err?'bad':''}"><td>${esc(fdate(r.date))}</td><td><b>${esc(r.sym||r.raw)}</b></td><td>${isFinite(r.qty)?r.qty:'—'}</td><td>${isFinite(r.price)?fmt(r.price,r.cur,4):'—'}</td><td>${isFinite(r.price)&&isFinite(r.qty)?fmt(r.qty*r.price+(r.fee||0),r.cur):'—'}</td>${st(r)}</tr>`).join('')}</tbody></table>`;
+ $('#iGo').textContent=ok.length?`Add ${ok.length} ${w}${ok.length===1?'':'s'}`:`Add ${w}s`;
+ $('#iGo').disabled=!ok.length}
+function openImp(){$('#iErr').textContent='';if(!$('#iYear').value)$('#iYear').value=new Date().getFullYear();renderImp();$('#dImp').showModal();$('#iTxt').focus()}
+['iTxt','iYear','iAmt','iMode','iKind'].forEach(i=>$('#'+i).addEventListener('input',renderImp));
+$('#fImp').addEventListener('submit',async e=>{e.preventDefault();
+ const rows=parseImp().filter(r=>!r.err&&!r.dup);if(!rows.length)return;
+ $('#iGo').disabled=true;
+ if(await addRows(rows)){$('#dImp').close();$('#iTxt').value=''}
+ else{$('#iErr').textContent='Some records could not be saved. Check your connection and try again.';renderImp()}});
+
+/* records Claude sent from the Excel file wait in inbox/excel (owner-only) until added */
+let inbox=null,inboxRef=null;
+function inboxRows(){if(!inbox)return [];
+ const {mkt,cur}=MODES[inbox.mode]||MODES.USR;
+ const rows=[...(inbox.buys||[]).map(b=>({kind:'b',date:String(b.date),qty:+b.qty,fee:0,sym:String(b.sym),name:String(b.name||''),mkt,cur,price:+b.amount/+b.qty})),
+  ...(inbox.sells||[]).map(x=>({kind:'s',date:String(x.date),qty:+x.qty,fee:0,cost:+x.cost,sym:String(x.sym),name:String(x.name||''),mkt,cur,price:(+x.cost + +x.profit)/+x.qty}))];
+ for(const r of rows){const k=findSym(r.sym,r.mkt);
+  if(!(r.qty>0)||!isFinite(r.price))r.err=1;
+  else if(k&&curOf(stocks[k])!==r.cur)r.err=1;
+  else if(k&&(r.kind==='b'?stocks[k].buys||[]:stocks[k].sells||[]).some(v=>v.date===r.date&&Math.abs(v.qty-r.qty)<1e-9&&(r.kind==='b'?Math.abs(v.price-r.price)<1e-6:Math.abs((+v.cost||0)-r.cost)<1e-6)))r.dup=1}
+ return rows}
+let confirmed=false,autoBusy=false,autoFailed=false;
+function renderInbox(){
+ const ok=inboxRows().filter(r=>!r.err&&!r.dup),nb=ok.filter(r=>r.kind==='b').length,ns=ok.length-nb;
+ /* add Claude-sent records on their own once the saved records have really loaded (duplicates are skipped) */
+ if(confirmed&&inboxRef&&ok.length&&!autoBusy&&!autoFailed){autoBusy=true;
+  $('#inbox').innerHTML='<div class="card"><div><b>Adding records from your Excel…</b></div></div>';
+  addRows(ok).then(async done=>{if(done){try{await inboxRef.delete()}catch{}inbox=null}else autoFailed=true;autoBusy=false;renderInbox()});return}
+ if(autoBusy)return;
+ $('#inbox').innerHTML=ready&&ok.length?`<div class="card"><div><b>Records from your Excel are ready to add</b><br>${nb} purchase${nb===1?'':'s'} and ${ns} sale${ns===1?'':'s'}${inbox.note?' · '+esc(inbox.note):''}</div>
+ <div class="acts"><button type="button" id="inAdd">Add them to my portfolio</button><button type="button" class="ghost" id="inDis">Dismiss</button></div></div>`:''}
+$('#inbox').addEventListener('click',async e=>{
+ if(e.target.id==='inAdd'){e.target.disabled=true;const ok=inboxRows().filter(r=>!r.err&&!r.dup);
+  if(await addRows(ok)){try{await inboxRef.delete()}catch{}inbox=null;renderInbox()}else e.target.disabled=false}
+ if(e.target.id==='inDis'){try{await inboxRef.delete()}catch{}inbox=null;renderInbox()}});
+
+async function addRows(rows){
+ const by=new Map();
+ for(const r of rows){const key=r.mkt+':'+r.sym;
+  if(!by.has(key)){const id=findSym(r.sym,r.mkt);by.set(key,{id:id||'s_'+uid(),s:id?structuredClone(stocks[id]):{sym:r.sym,name:r.name,mkt:r.mkt,cur:r.cur,last:null,lastAt:'',buys:[]}})}
+  const g=by.get(key);if(!g.s.name&&r.name)g.s.name=r.name;
+  if(r.kind==='s')g.s.sells=[...(g.s.sells||[]),{id:uid(),date:r.date,qty:r.qty,price:r.price,fee:0,cost:r.cost}];
+  else g.s.buys=[...g.s.buys,{id:uid(),date:r.date,qty:r.qty,price:r.price,fee:r.fee||0}]}
+ let n=0;
+ for(const {id,s} of by.values()){if(await save(id,s))n++;else break}
+ const nb=rows.filter(r=>r.kind!=='s').length,ns=rows.length-nb;
+ render();
+ if(n===by.size){open=null;render();toast([nb?nb+' purchase'+(nb===1?'':'s'):'',ns?ns+' sale'+(ns===1?'':'s'):''].filter(Boolean).join(' and ')+' added');return true}
+ return false}
+
+/* ---------- events ---------- */
+$('#impBtn').addEventListener('click',openImp);
+$('#sellBtn').addEventListener('click',()=>openSell());
+$('#addBtn').addEventListener('click',()=>openBuy());
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.f;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderList()}));
+$('#q').addEventListener('input',e=>{query=e.target.value;renderList()});
+let fxT;$('#fx').addEventListener('input',e=>{settings={...settings,fx:e.target.value};renderSum();clearTimeout(fxT);fxT=setTimeout(()=>store&&store.saveSettings(settings),700)});
+$('#list').addEventListener('click',e=>{
+ const a=e.target.closest('[data-act]');
+ if(a){e.stopPropagation();const id=a.dataset.id,s=stocks[id];
+  switch(a.dataset.act){
+   case 'add':return openBuy();
+   case 'imp':return openImp();
+   case 'buy':return openBuy(id);
+   case 'price':return openPrice(id);
+   case 'edit':return openStock(id);
+   case 'sell':return openSell(id);
+   case 'etx':return a.dataset.t==='s'?openSell(id,a.dataset.b):openBuy(id,a.dataset.b);
+   case 'delstock':{const n=(s.buys||[]).length+(s.sells||[]).length;
+    return confirmBox(`Delete ${s.sym} and all ${n} of its records? This cannot be undone.`,async()=>{if(await remove(id)){open=null;render();toast(s.sym+' deleted')}})}
+   case 'dtx':{const k=a.dataset.t==='s'?'sells':'buys',x=s[k].find(v=>v.id===a.dataset.b),last=(s.buys||[]).length+(s.sells||[]).length===1,w=k==='sells'?'sale':'purchase';
+    return confirmBox(`Delete the ${fdate(x.date)} ${w} of ${x.qty} ${s.sym}?${last?' It is the only record, so the stock will be removed too.':''}`,async()=>{
+     const ok=last?await remove(id):await save(id,{...structuredClone(s),[k]:s[k].filter(v=>v.id!==x.id)});if(ok){render();toast(w[0].toUpperCase()+w.slice(1)+' deleted')}})}
+  }}
+ const r=e.target.closest('tr.row');if(r){open=open===r.dataset.id?null:r.dataset.id;renderList()}
+});
+$('#list').addEventListener('keydown',e=>{const r=e.target.closest('tr.row');if(r&&(e.key==='Enter'||e.key===' ')&&e.target===r){e.preventDefault();open=open===r.dataset.id?null:r.dataset.id;renderList();document.querySelector(`tr.row[data-id="${r.dataset.id}"]`)?.focus()}});
+
+/* ---------- storage ---------- */
+async function save(id,s){try{stocks[id]=s;await store.save(id,s);return true}catch(err){toast(errMsg(err));return false}}
+async function remove(id){try{const old=stocks[id];delete stocks[id];await store.remove(id);return true}catch(err){toast(errMsg(err));return false}}
+const errMsg=e=>e&&e.code==='quota_exceeded'?'Storage is full: delete old records to add more.':'Could not save. Check your connection and try again.';
+
+const LS='portfolio-v1';
+function localStore(){
+ let d={stocks:{},settings:{fx:''}};try{d=JSON.parse(localStorage.getItem(LS))||d}catch{}
+ stocks=d.stocks||{};settings=d.settings||{fx:''};
+ const w=()=>{try{localStorage.setItem(LS,JSON.stringify({stocks,settings}))}catch{}};
+ return {save:async()=>w(),remove:async()=>w(),saveSettings:async()=>w()};
+}
+
+function applySettings(){if(document.activeElement!==$('#fx'))$('#fx').value=settings.fx||''}
+
+render();
+(async()=>{
+ let db=null,user=null,id=null;
+ try{if(window.claude&&claude.use){[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);id=user?await user.id():null}}catch{}
+ if(!db||!id){
+  store=localStore();ready=true;applySettings();render();
+  $('#status').textContent='Saved in this browser only';return}
+ const col=db.collection('data/users/'+id);
+ store={save:(k,s)=>col.doc(k).set(s),remove:k=>col.doc(k).delete(),saveSettings:s=>col.doc('settings').set(s)};
+ inboxRef=db.doc('inbox/excel');
+ inboxRef.onSnapshot(sn=>{inbox=sn.exists?sn.data():null;renderInbox()},()=>{});
+ const timer=setTimeout(()=>{$('#status').textContent=ready?'Offline: changes may be out of date':'Can\'t reach your records yet…'},10000);
+ col.onSnapshot(snap=>{
+  const next={};
+  for(const d of snap.docs){const v=d.data();if(d.id==='settings'){settings={...v}}else if(v&&v.sym){next[d.id]=v}}
+  stocks=next;
+  if(!snap.metadata.fromCache){clearTimeout(timer);ready=true;confirmed=true;$('#status').textContent='Saved privately to your account'}
+  else if(snap.docs.length)ready=true;
+  applySettings();
+  if(!document.querySelector('dialog[open]'))render();else renderSum();
+ },err=>{clearTimeout(timer);ready=true;$('#status').textContent='Could not load saved records';render()});
+})();
+}
+</script>
+</body>
+</html>
